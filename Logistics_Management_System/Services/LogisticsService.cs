@@ -14,7 +14,7 @@ namespace Logistics_Management_System.Services;
 /// Responsabilidades:
 /// • Registrar pedidos (ABB, cola de prioridad y pila de auditoría).
 /// • Despachar el siguiente pedido según prioridad.
-/// • Revertir el último evento (Undo) con la pila de auditoría.
+/// • Revertir el último registro o despacho (Undo) con la pila de auditoría.
 /// • Consultar paquetes por guía en el ABB O(log n).
 /// • Calcular y reconstruir rutas óptimas con Dijkstra.
 /// • Inicializar la red logística de ejemplo.
@@ -33,6 +33,9 @@ public sealed class LogisticsService
 
     private Order[] _allOrders;
     private int     _orderCount;
+
+    // Pedidos cancelados por Undo que siguen dentro del heap (borrado perezoso)
+    private int _cancelledInQueue;
 
     private readonly DijkstraRouter             _dijkstra;
     private readonly RecursivePathReconstructor _reconstructor;
@@ -56,8 +59,8 @@ public sealed class LogisticsService
         _reconstructor  = new RecursivePathReconstructor(_logisticsGraph);
     }
 
-    /// <summary>Número de pedidos en la cola de despacho.</summary>
-    public int QueuedOrderCount => _dispatchQueue.Count;
+    /// <summary>Número de pedidos pendientes en la cola de despacho (sin contar cancelados).</summary>
+    public int QueuedOrderCount => _dispatchQueue.Count - _cancelledInQueue;
 
     /// <summary>Número de registros en la pila de auditoría.</summary>
     public int AuditStackDepth => _auditStack.Count;
@@ -107,8 +110,9 @@ public sealed class LogisticsService
 
         AppendOrder(order);
 
-        _auditStack.Push(new AuditRecord(order.OrderId,
-            $"Pedido registrado. Paquete: {trackingNumber} | Prioridad: {priority}"));
+        _auditStack.Push(new AuditRecord(AuditAction.OrderRegistered, order,
+            $"Pedido registrado. Paquete: {trackingNumber} | Prioridad: {priority}",
+            OrderStatus.Pending));
 
         return order;
     }
@@ -116,13 +120,27 @@ public sealed class LogisticsService
     /// <summary>
     /// Despacha el pedido de mayor prioridad, lo marca como
     /// <see cref="OrderStatus.InTransit"/> y lo registra en auditoría.
+    /// Los pedidos cancelados por Undo se descartan al salir del heap.
     /// </summary>
-    /// <returns>El pedido despachado, o <c>null</c> si la cola está vacía.</returns>
+    /// <returns>El pedido despachado, o <c>null</c> si no hay pedidos pendientes.</returns>
     public Order? DispatchNextOrder()
     {
-        if (_dispatchQueue.IsEmpty) return null;
+        Order? order = null;
+        while (!_dispatchQueue.IsEmpty)
+        {
+            Order candidate = _dispatchQueue.Dequeue();
+            if (candidate.Status == OrderStatus.Cancelled)
+            {
+                _cancelledInQueue--;
+                continue;
+            }
+            order = candidate;
+            break;
+        }
 
-        Order order = _dispatchQueue.Dequeue();
+        if (order is null) return null;
+
+        OrderStatus previousStatus = order.Status;
         order.Status = OrderStatus.InTransit;
 
         // Puede fallar si el vehículo ya está lleno
@@ -132,19 +150,34 @@ public sealed class LogisticsService
             ? $"Despachado → {_defaultVehicle.VehicleId}"
             : "Despachado (sin asignación de vehículo — capacidad excedida)";
 
-        _auditStack.Push(new AuditRecord(order.OrderId, nota));
+        _auditStack.Push(new AuditRecord(AuditAction.OrderDispatched, order, nota,
+                                         previousStatus, loaded));
         return order;
     }
 
     /// <summary>
-    /// Retira el último registro de la pila de auditoría (Undo).
-    /// En v1 es informativo: no revierte el estado de las entidades.
+    /// Revierte el último evento de la pila de auditoría (Undo, LIFO):
+    /// • Registro: quita el paquete del ABB y del historial, y cancela el pedido en la cola.
+    /// • Despacho: regresa el pedido a su estado anterior, lo baja del vehículo y lo vuelve a encolar.
     /// </summary>
-    /// <returns>El registro retirado, o <c>null</c> si la pila está vacía.</returns>
+    /// <returns>El registro revertido, o <c>null</c> si la pila está vacía.</returns>
     public AuditRecord? UndoLastAction()
     {
         if (_auditStack.IsEmpty) return null;
-        return _auditStack.Pop();
+
+        AuditRecord record = _auditStack.Pop();
+
+        switch (record.Action)
+        {
+            case AuditAction.OrderRegistered:
+                RevertRegistration(record.Order!);
+                break;
+            case AuditAction.OrderDispatched:
+                RevertDispatch(record);
+                break;
+        }
+
+        return record;
     }
 
     /// <summary>
@@ -202,6 +235,36 @@ public sealed class LogisticsService
         graph.AddEdge(4, 5,  6);
 
         return graph;
+    }
+
+    /// <summary>
+    /// Como la pila es LIFO, el pedido a revertir siempre es el último del historial
+    /// y sigue pendiente dentro del heap.
+    /// </summary>
+    private void RevertRegistration(Order order)
+    {
+        for (int i = 0; i < order.PackageCount; i++)
+            _packageIndex.Delete(order.Packages[i].TrackingNumber);
+
+        if (_orderCount > 0 && ReferenceEquals(_allOrders[_orderCount - 1], order))
+            _allOrders[--_orderCount] = default!; // Nulificar referencia huérfana
+
+        order.Status = OrderStatus.Cancelled;
+        _cancelledInQueue++;
+    }
+
+    /// <summary>
+    /// Como la pila es LIFO, si el pedido se cargó al vehículo es el último cargado.
+    /// </summary>
+    private void RevertDispatch(AuditRecord record)
+    {
+        Order order = record.Order!;
+
+        if (record.LoadedToVehicle)
+            _defaultVehicle.UnloadLastOrder();
+
+        order.Status = record.PreviousStatus;
+        _dispatchQueue.Enqueue(order, (double)order.Priority);
     }
 
     /// <summary>
