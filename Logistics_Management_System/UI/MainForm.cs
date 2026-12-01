@@ -491,6 +491,7 @@ public sealed class MainForm : Form
             return;
         }
 
+        RefreshOrdersGrid();
         UpdateQueueStatus();
         MessageBox.Show(
             $"↩ Acción revertida:\n{record}",
