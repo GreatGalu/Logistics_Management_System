@@ -44,6 +44,20 @@ public sealed class Vehicle
         AssignedOrders[AssignedOrderCount++] = order;
         return true;
     }
+
+    /// <summary>
+    /// Baja el último pedido cargado (LIFO), para revertir un despacho.
+    /// </summary>
+    /// <returns>El pedido retirado, o <c>null</c> si el vehículo está vacío.</returns>
+    public Order? UnloadLastOrder()
+    {
+        if (AssignedOrderCount == 0)
+            return null;
+
+        Order order = AssignedOrders[--AssignedOrderCount];
+        AssignedOrders[AssignedOrderCount] = default!; // Nulificar referencia huérfana
+        return order;
+    }
     public override string ToString() =>
         $"{VehicleId} ({LicensePlate}) — Carga: {CurrentWeightKg():F2}/{MaxWeightKg} kg " +
         $"| Pedidos: {AssignedOrderCount}/{MaxPackageCount}";
