@@ -1,7 +1,6 @@
 using Logistics_Management_System.Domain.Entities;
 using Logistics_Management_System.Domain.Enums;
 using Logistics_Management_System.Services;
-using Xunit;
 
 namespace Logistics_Management_System.Tests.Integration;
 

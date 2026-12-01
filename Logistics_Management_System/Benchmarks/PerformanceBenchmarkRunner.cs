@@ -1,7 +1,6 @@
 using Logistics_Management_System.Algorithms;
 using Logistics_Management_System.DataStructures;
 using Logistics_Management_System.Domain.Entities;
-using System.Diagnostics;
 
 namespace Logistics_Management_System.Benchmarks;
 

@@ -1,7 +1,6 @@
 using Logistics_Management_System.DataStructures;
 using Logistics_Management_System.Domain.Entities;
 using Logistics_Management_System.Domain.Enums;
-using Xunit;
 
 namespace Logistics_Management_System.Tests.DataStructures;
 

@@ -1,5 +1,4 @@
 ﻿using Logistics_Management_System.Domain.Enums;
-using System.IO.Packaging;
 
 namespace Logistics_Management_System.Domain.Entities;
 
