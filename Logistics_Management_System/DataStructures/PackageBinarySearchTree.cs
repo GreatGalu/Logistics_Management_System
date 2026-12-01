@@ -14,28 +14,34 @@ public sealed class PackageBinarySearchTree : IPackageIndex
 {
     private sealed class BstNode
     {
-        public Package Package;
+        public Package  Package;
         public BstNode? Left;
         public BstNode? Right;
 
         public BstNode(Package package)
         {
             Package = package;
-            Left = null;
-            Right = null;
+            Left    = null;
+            Right   = null;
         }
     }
 
     private BstNode? _root;
-    private int _count;
+    private int      _count;
 
     /// <inheritdoc/>
     public int Count => _count;
 
     /// <inheritdoc/>
-    /// <remarks>Complejidad: O(log n) promedio, O(n) peor caso (árbol degenerado).</remarks>
+    /// <remarks>
+    /// Complejidad: O(log n) promedio, O(n) peor caso (árbol degenerado).
+    /// Las guías duplicadas se ignoran y no modifican <see cref="Count"/>.
+    /// </remarks>
     public void Insert(Package package)
     {
+        if (SearchRecursive(_root, package.TrackingNumber) is not null)
+            return;
+
         _root = InsertRecursive(_root, package);
         _count++;
     }
@@ -58,8 +64,8 @@ public sealed class PackageBinarySearchTree : IPackageIndex
     /// </remarks>
     public bool Delete(string trackingNumber)
     {
-        bool found = false;
-        _root = DeleteRecursive(_root, trackingNumber, ref found);
+        bool found  = false;
+        _root       = DeleteRecursive(_root, trackingNumber, ref found);
         if (found) _count--;
         return found;
     }
@@ -69,7 +75,7 @@ public sealed class PackageBinarySearchTree : IPackageIndex
     public Package[] GetAllInOrder()
     {
         Package[] result = new Package[_count];
-        int index = 0;
+        int       index  = 0;
         InOrderTraversal(_root, result, ref index);
         return result;
     }
@@ -83,7 +89,7 @@ public sealed class PackageBinarySearchTree : IPackageIndex
                                  node.Package.TrackingNumber,
                                  StringComparison.Ordinal);
 
-        if (cmp < 0) node.Left = InsertRecursive(node.Left, package);
+        if      (cmp < 0) node.Left  = InsertRecursive(node.Left,  package);
         else if (cmp > 0) node.Right = InsertRecursive(node.Right, package);
         // Si cmp == 0 (duplicado), se ignora la inserción para mantener unicidad de guía
 
@@ -98,9 +104,9 @@ public sealed class PackageBinarySearchTree : IPackageIndex
                                  node.Package.TrackingNumber,
                                  StringComparison.Ordinal);
 
-        if (cmp < 0) return SearchRecursive(node.Left, trackingNumber);
+        if      (cmp < 0) return SearchRecursive(node.Left,  trackingNumber);
         else if (cmp > 0) return SearchRecursive(node.Right, trackingNumber);
-        else return node;
+        else              return node;
     }
 
     private BstNode? DeleteRecursive(BstNode? node, string trackingNumber, ref bool found)
@@ -113,7 +119,7 @@ public sealed class PackageBinarySearchTree : IPackageIndex
 
         if (cmp < 0)
         {
-            node.Left = DeleteRecursive(node.Left, trackingNumber, ref found);
+            node.Left  = DeleteRecursive(node.Left,  trackingNumber, ref found);
         }
         else if (cmp > 0)
         {
@@ -132,23 +138,23 @@ public sealed class PackageBinarySearchTree : IPackageIndex
             {
                 // Caso 2a: solo tiene hijo derecho
                 BstNode right = node.Right!;
-                node.Right = default!; // Nulificar referencia huérfana
+                node.Right    = default!; // Nulificar referencia huérfana
                 return right;
             }
             else if (node.Right is null)
             {
                 // Caso 2b: solo tiene hijo izquierdo
                 BstNode left = node.Left!;
-                node.Left = default!; // Nulificar referencia huérfana
+                node.Left    = default!; // Nulificar referencia huérfana
                 return left;
             }
             else
             {
                 // Caso 3: dos hijos, se reemplaza con el sucesor In-Order
-                BstNode successor = FindMinimum(node.Right);
-                node.Package = successor.Package;
-                bool dummyFound = false;
-                node.Right = DeleteRecursive(node.Right,
+                BstNode successor        = FindMinimum(node.Right);
+                node.Package             = successor.Package;
+                bool   dummyFound        = false;
+                node.Right               = DeleteRecursive(node.Right,
                                                            successor.Package.TrackingNumber,
                                                            ref dummyFound);
             }
@@ -173,7 +179,7 @@ public sealed class PackageBinarySearchTree : IPackageIndex
     private void InOrderTraversal(BstNode? node, Package[] result, ref int index)
     {
         if (node is null) return;
-        InOrderTraversal(node.Left, result, ref index);
+        InOrderTraversal(node.Left,  result, ref index);
         result[index++] = node.Package;
         InOrderTraversal(node.Right, result, ref index);
     }
