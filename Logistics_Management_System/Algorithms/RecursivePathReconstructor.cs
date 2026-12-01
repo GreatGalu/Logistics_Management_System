@@ -63,9 +63,9 @@ public sealed class RecursivePathReconstructor
         int depth = CountDepth(result.Predecessors, destination, result.Source);
 
         int[] path  = new int[depth];
-        int   index = depth - 1;
+        int   index = 0;
 
-        // Llenar el arreglo desde el destino hasta el origen (recursión inversa)
+        // La recursión llega primero al origen y escribe al regresar, así la ruta queda origen → destino
         FillPath(result.Predecessors, destination, result.Source, path, ref index);
 
         return new RouteResult(path, result.Distances[destination], true);
@@ -115,6 +115,6 @@ public sealed class RecursivePathReconstructor
     {
         if (current != source)
             FillPath(predecessors, predecessors[current], source, path, ref index);
-        path[index--] = current;
+        path[index++] = current;
     }
 }
