@@ -10,7 +10,7 @@ namespace Logistics_Management_System.Benchmarks;
 /// </summary>
 public sealed class RandomPackageGenerator
 {
-    private static readonly Random _rng = new(42);
+    private readonly Random _rng = new(42);
 
     private static readonly string[] _descriptions =
     {
@@ -29,6 +29,9 @@ public sealed class RandomPackageGenerator
     /// <returns>Arreglo de paquetes generados.</returns>
     public Package[] Generate(int count)
     {
+        if (count < 0)
+            throw new ArgumentOutOfRangeException(nameof(count), "La cantidad de paquetes no puede ser negativa.");
+
         Package[] packages = new Package[count];
 
         for (int i = 0; i < count; i++)
@@ -51,6 +54,13 @@ public sealed class RandomPackageGenerator
                 : ShipmentPriority.Standard;
 
             packages[i] = new Package(trackingNumber, description, weightKg, postalCode, priority);
+        }
+
+        // Mezcla Fisher-Yates para evitar orden ascendente estricto de guías al insertar en el ABB
+        for (int i = count - 1; i > 0; i--)
+        {
+            int j = _rng.Next(i + 1);
+            (packages[i], packages[j]) = (packages[j], packages[i]);
         }
 
         return packages;

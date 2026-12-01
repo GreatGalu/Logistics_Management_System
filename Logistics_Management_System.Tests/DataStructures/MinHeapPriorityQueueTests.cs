@@ -113,4 +113,12 @@ public class MinHeapPriorityQueueTests
         Assert.Equal(7, queue.Dequeue());
         Assert.Equal(10, queue.Dequeue());
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void Constructor_CapacidadInicialMenorAUno_LanzaArgumentOutOfRangeException(int capacity)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MinHeapPriorityQueue<int>(capacity));
+    }
 }

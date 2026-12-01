@@ -163,4 +163,24 @@ public class PackageBinarySearchTreeTests
         Assert.NotNull(tree.Search("G0999"));
         Assert.Equal("G0500", tree.GetAllInOrder()[500].TrackingNumber);
     }
+
+    [Fact]
+    public void InsercionYaOrdenada_25k_NoLanzaStackOverflowYPermiteBuscarEliminarYRecorrer()
+    {
+        const int count = 25_000;
+        PackageBinarySearchTree tree = new();
+        for (int i = 0; i < count; i++)
+            tree.Insert(Pkg($"TRK-{i:D10}"));
+
+        Assert.Equal(count, tree.Count);
+        Assert.NotNull(tree.Search("TRK-0000000000"));
+        Assert.NotNull(tree.Search("TRK-0000024999"));
+        Assert.True(tree.Delete("TRK-0000012500"));
+        Assert.Null(tree.Search("TRK-0000012500"));
+
+        Package[] ordered = tree.GetAllInOrder();
+        Assert.Equal(count - 1, ordered.Length);
+        Assert.Equal("TRK-0000000000", ordered[0].TrackingNumber);
+        Assert.Equal("TRK-0000024999", ordered[^1].TrackingNumber);
+    }
 }

@@ -29,6 +29,9 @@ public sealed class MinHeapPriorityQueue<T> : IPriorityQueue<T>
     /// </summary>
     public MinHeapPriorityQueue(int initialCapacity = 16)
     {
+        if (initialCapacity < 1)
+            throw new ArgumentOutOfRangeException(nameof(initialCapacity),
+                "La capacidad inicial debe ser al menos 1.");
         _heap = new HeapNode[initialCapacity];
         _count = 0;
     }

@@ -143,4 +143,19 @@ public class PackageQuickSorterTests
 
         AssertSortedByWeight(packages);
     }
+
+    [Fact]
+    public void Sort_100k_MuchosDuplicadosPorPrioridad_QuedaOrdenado()
+    {
+        const int count = 100_000;
+        Package[] packages = new Package[count];
+        for (int i = 0; i < count; i++)
+            packages[i] = Pkg($"G{i:D6}", 1.0,
+                priority: i % 2 == 0 ? ShipmentPriority.Standard : ShipmentPriority.Express);
+
+        _sorter.Sort(packages, SortCriteria.PriorityAscending);
+
+        for (int i = 1; i < count; i++)
+            Assert.True((int)packages[i - 1].Priority <= (int)packages[i].Priority);
+    }
 }

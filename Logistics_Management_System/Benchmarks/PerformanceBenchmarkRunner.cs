@@ -71,7 +71,7 @@ public sealed class PerformanceBenchmarkRunner
                     PackageBinarySearchTree bst = new();
                     for (int i = 0; i < count; i++)
                         bst.Insert(packages[i]);
-                    int step = count / 100;
+                    int step = Math.Max(1, count / 100);
                     for (int i = 0; i < count; i += step)
                         bst.Search(packages[i].TrackingNumber);
                 }
@@ -86,6 +86,7 @@ public sealed class PerformanceBenchmarkRunner
     private BenchmarkResult Measure(string testName, int recordCount, Action action)
     {
         Process   proc         = Process.GetCurrentProcess();
+        proc.Refresh();
         TimeSpan  cpuBefore    = proc.TotalProcessorTime;
         Stopwatch sw           = Stopwatch.StartNew();
 

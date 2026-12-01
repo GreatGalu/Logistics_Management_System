@@ -35,28 +35,62 @@ public sealed class PackageBinarySearchTree : IPackageIndex
     /// <inheritdoc/>
     /// <remarks>
     /// Complejidad: O(log n) promedio, O(n) peor caso (árbol degenerado).
+    /// Implementación iterativa para evitar desbordamiento de pila con lotes grandes.
     /// Las guías duplicadas se ignoran y no modifican <see cref="Count"/>.
     /// </remarks>
     public void Insert(Package package)
     {
-        if (SearchRecursive(_root, package.TrackingNumber) is not null)
+        if (_root is null)
+        {
+            _root = new BstNode(package);
+            _count++;
             return;
+        }
 
-        _root = InsertRecursive(_root, package);
+        BstNode? current = _root;
+        BstNode  parent  = _root;
+        int      cmp     = 0;
+
+        while (current is not null)
+        {
+            parent = current;
+            cmp = string.Compare(package.TrackingNumber,
+                                 current.Package.TrackingNumber,
+                                 StringComparison.Ordinal);
+
+            if      (cmp < 0) current = current.Left;
+            else if (cmp > 0) current = current.Right;
+            else              return; // Duplicado: se ignora para mantener unicidad de guía
+        }
+
+        BstNode newNode = new(package);
+        if (cmp < 0) parent.Left  = newNode;
+        else         parent.Right = newNode;
+
         _count++;
     }
 
     /// <inheritdoc/>
-    /// <remarks>Complejidad: O(log n) promedio.</remarks>
+    /// <remarks>Complejidad: O(log n) promedio. Implementación iterativa.</remarks>
     public Package? Search(string trackingNumber)
     {
-        BstNode? node = SearchRecursive(_root, trackingNumber);
-        return node?.Package;
+        BstNode? current = _root;
+        while (current is not null)
+        {
+            int cmp = string.Compare(trackingNumber,
+                                     current.Package.TrackingNumber,
+                                     StringComparison.Ordinal);
+
+            if      (cmp < 0) current = current.Left;
+            else if (cmp > 0) current = current.Right;
+            else              return current.Package;
+        }
+        return null;
     }
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Eliminación en los tres casos:
+    /// Eliminación iterativa en los tres casos:
     /// 1. Nodo hoja: se elimina directamente.
     /// 2. Un solo hijo: el padre adopta al nieto.
     /// 3. Dos hijos: se reemplaza con el sucesor In-Order (mínimo del subárbol derecho).
@@ -64,123 +98,91 @@ public sealed class PackageBinarySearchTree : IPackageIndex
     /// </remarks>
     public bool Delete(string trackingNumber)
     {
-        bool found  = false;
-        _root       = DeleteRecursive(_root, trackingNumber, ref found);
-        if (found) _count--;
-        return found;
+        BstNode? parent      = null;
+        BstNode? current     = _root;
+        bool     isLeftChild = false;
+
+        while (current is not null)
+        {
+            int cmp = string.Compare(trackingNumber,
+                                     current.Package.TrackingNumber,
+                                     StringComparison.Ordinal);
+
+            if (cmp == 0)
+                break;
+
+            parent      = current;
+            isLeftChild = cmp < 0;
+            current     = isLeftChild ? current.Left : current.Right;
+        }
+
+        if (current is null)
+            return false;
+
+        // Caso 3: dos hijos → reemplazar con el sucesor In-Order y eliminar dicho sucesor
+        if (current.Left is not null && current.Right is not null)
+        {
+            BstNode successorParent = current;
+            BstNode successor       = current.Right;
+            bool    succIsLeft      = false;
+
+            while (successor.Left is not null)
+            {
+                successorParent = successor;
+                successor       = successor.Left;
+                succIsLeft      = true;
+            }
+
+            current.Package = successor.Package;
+            current         = successor;
+            parent          = successorParent;
+            isLeftChild     = succIsLeft;
+        }
+
+        // Caso 1 y Caso 2: current tiene a lo sumo un hijo
+        BstNode? replacement = current.Left ?? current.Right;
+        current.Left  = default!;
+        current.Right = default!;
+
+        if (parent is null)
+            _root = replacement;
+        else if (isLeftChild)
+            parent.Left = replacement;
+        else
+            parent.Right = replacement;
+
+        _count--;
+        return true;
     }
 
     /// <inheritdoc/>
-    /// <remarks>Recorrido In-Order: Izquierda → Raíz → Derecha. Complejidad: O(n).</remarks>
+    /// <remarks>
+    /// Recorrido In-Order iterativo (Izquierda → Raíz → Derecha) usando pila propia.
+    /// Complejidad: O(n).
+    /// </remarks>
     public Package[] GetAllInOrder()
     {
         Package[] result = new Package[_count];
-        int       index  = 0;
-        InOrderTraversal(_root, result, ref index);
+        if (_root is null)
+            return result;
+
+        LinkedAuditStack<BstNode> stack   = new();
+        BstNode?                  current = _root;
+        int                       index   = 0;
+
+        while (current is not null || !stack.IsEmpty)
+        {
+            while (current is not null)
+            {
+                stack.Push(current);
+                current = current.Left;
+            }
+
+            current = stack.Pop();
+            result[index++] = current.Package;
+            current = current.Right;
+        }
+
         return result;
-    }
-
-    private BstNode? InsertRecursive(BstNode? node, Package package)
-    {
-        if (node is null)
-            return new BstNode(package);
-
-        int cmp = string.Compare(package.TrackingNumber,
-                                 node.Package.TrackingNumber,
-                                 StringComparison.Ordinal);
-
-        if      (cmp < 0) node.Left  = InsertRecursive(node.Left,  package);
-        else if (cmp > 0) node.Right = InsertRecursive(node.Right, package);
-        // Si cmp == 0 (duplicado), se ignora la inserción para mantener unicidad de guía
-
-        return node;
-    }
-
-    private BstNode? SearchRecursive(BstNode? node, string trackingNumber)
-    {
-        if (node is null) return null;
-
-        int cmp = string.Compare(trackingNumber,
-                                 node.Package.TrackingNumber,
-                                 StringComparison.Ordinal);
-
-        if      (cmp < 0) return SearchRecursive(node.Left,  trackingNumber);
-        else if (cmp > 0) return SearchRecursive(node.Right, trackingNumber);
-        else              return node;
-    }
-
-    private BstNode? DeleteRecursive(BstNode? node, string trackingNumber, ref bool found)
-    {
-        if (node is null) return null;
-
-        int cmp = string.Compare(trackingNumber,
-                                 node.Package.TrackingNumber,
-                                 StringComparison.Ordinal);
-
-        if (cmp < 0)
-        {
-            node.Left  = DeleteRecursive(node.Left,  trackingNumber, ref found);
-        }
-        else if (cmp > 0)
-        {
-            node.Right = DeleteRecursive(node.Right, trackingNumber, ref found);
-        }
-        else
-        {
-            found = true;
-
-            if (node.Left is null && node.Right is null)
-            {
-                // Caso 1: nodo hoja
-                return null;
-            }
-            else if (node.Left is null)
-            {
-                // Caso 2a: solo tiene hijo derecho
-                BstNode right = node.Right!;
-                node.Right    = default!; // Nulificar referencia huérfana
-                return right;
-            }
-            else if (node.Right is null)
-            {
-                // Caso 2b: solo tiene hijo izquierdo
-                BstNode left = node.Left!;
-                node.Left    = default!; // Nulificar referencia huérfana
-                return left;
-            }
-            else
-            {
-                // Caso 3: dos hijos, se reemplaza con el sucesor In-Order
-                BstNode successor        = FindMinimum(node.Right);
-                node.Package             = successor.Package;
-                bool   dummyFound        = false;
-                node.Right               = DeleteRecursive(node.Right,
-                                                           successor.Package.TrackingNumber,
-                                                           ref dummyFound);
-            }
-        }
-
-        return node;
-    }
-
-    /// <summary>
-    /// Encuentra el nodo con el menor TrackingNumber en el subárbol dado (el más a la izquierda).
-    /// </summary>
-    private BstNode FindMinimum(BstNode node)
-    {
-        while (node.Left is not null)
-            node = node.Left;
-        return node;
-    }
-
-    /// <summary>
-    /// Recorrido In-Order recursivo que llena el arreglo <paramref name="result"/>.
-    /// </summary>
-    private void InOrderTraversal(BstNode? node, Package[] result, ref int index)
-    {
-        if (node is null) return;
-        InOrderTraversal(node.Left,  result, ref index);
-        result[index++] = node.Package;
-        InOrderTraversal(node.Right, result, ref index);
     }
 }

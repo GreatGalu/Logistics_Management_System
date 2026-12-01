@@ -1,3 +1,4 @@
+using System.Globalization;
 using static Logistics_Management_System.Benchmarks.PerformanceBenchmarkRunner;
 
 namespace Logistics_Management_System.Benchmarks;
@@ -19,17 +20,26 @@ public sealed class CsvBenchmarkExporter
     /// <exception cref="IOException">Si ocurre un error al escribir el archivo.</exception>
     public void Export(BenchmarkResult[] results, string filePath)
     {
+        ArgumentNullException.ThrowIfNull(results);
+        if (string.IsNullOrWhiteSpace(filePath))
+            throw new ArgumentException("La ruta del archivo CSV no puede estar vacía.", nameof(filePath));
+
+        string? directory = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
+
         StringBuilder sb        = new();
-        string        timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+        string        timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         sb.AppendLine(CsvHeader);
         for (int i = 0; i < results.Length; i++)
         {
             BenchmarkResult r = results[i];
+            string escapedName = r.TestName.Replace("\"", "\"\"");
             sb.AppendLine(
-                $"\"{r.TestName}\"," +
-                $"{r.RecordCount}," +
-                $"{r.WallClockMs:F4}," +
-                $"{r.CpuTimeMs:F4}," +
+                $"\"{escapedName}\"," +
+                $"{r.RecordCount.ToString(CultureInfo.InvariantCulture)}," +
+                $"{r.WallClockMs.ToString("F4", CultureInfo.InvariantCulture)}," +
+                $"{r.CpuTimeMs.ToString("F4", CultureInfo.InvariantCulture)}," +
                 $"\"{timestamp}\""
             );
         }

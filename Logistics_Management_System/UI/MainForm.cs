@@ -562,40 +562,50 @@ public sealed class MainForm : Form
     }
 
     /// <summary>Ejecuta el banco de pruebas completo y muestra los resultados.</summary>
-    private void BtnRunBenchmark_Click(object? sender, EventArgs e)
+    private async void BtnRunBenchmark_Click(object? sender, EventArgs e)
     {
         _btnRunBenchmark.Enabled = false;
         _lblBenchStatus.Text     = " Ejecutando benchmarks... (esto puede tardar unos segundos)";
         _lblBenchStatus.ForeColor = Color.DarkOrange;
-        Application.DoEvents(); // Forzar actualización de la UI antes de bloquear
 
         try
         {
-            PerformanceBenchmarkRunner runner  = new();
-            var results = runner.RunAll();
-
-            _dgvBenchmarks.Rows.Clear();
-
-            for (int i = 0; i < results.Length; i++)
+            var results = await Task.Run(() =>
             {
-                var r = results[i];
-                double throughput = r.RecordCount / (r.WallClockMs > 0 ? r.WallClockMs : 1);
-                _dgvBenchmarks.Rows.Add(
-                    r.TestName,
-                    $"{r.RecordCount:N0}",
-                    $"{r.WallClockMs:F2}",
-                    $"{r.CpuTimeMs:F2}",
-                    $"{throughput:F0}"
-                );
+                PerformanceBenchmarkRunner runner = new();
+                return runner.RunAll();
+            });
+
+            _dgvBenchmarks.SuspendLayout();
+            try
+            {
+                _dgvBenchmarks.Rows.Clear();
+
+                for (int i = 0; i < results.Length; i++)
+                {
+                    var r = results[i];
+                    double throughput = r.RecordCount / (r.WallClockMs > 0 ? r.WallClockMs : 1);
+                    _dgvBenchmarks.Rows.Add(
+                        r.TestName,
+                        $"{r.RecordCount:N0}",
+                        $"{r.WallClockMs:F2}",
+                        $"{r.CpuTimeMs:F2}",
+                        $"{throughput:F0}"
+                    );
+                }
+            }
+            finally
+            {
+                _dgvBenchmarks.ResumeLayout();
             }
 
             // Exportar CSV
             CsvBenchmarkExporter exporter = new();
             string fileName = exporter.GenerateFileName();
-            string filePath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-                fileName
-            );
+            string outputDir = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+            if (string.IsNullOrWhiteSpace(outputDir) || !Directory.Exists(outputDir))
+                outputDir = AppContext.BaseDirectory;
+            string filePath = Path.Combine(outputDir, fileName);
             exporter.Export(results, filePath);
 
             _lblBenchStatus.Text      = $" Completado. CSV exportado: {fileName}";
@@ -617,28 +627,36 @@ public sealed class MainForm : Form
     /// <summary>Recarga el DataGridView de pedidos con los datos actuales del servicio.</summary>
     private void RefreshOrdersGrid()
     {
-        _dgvOrders.Rows.Clear();
-        var (orders, count) = _service.GetAllOrders();
-
-        for (int i = 0; i < count; i++)
+        _dgvOrders.SuspendLayout();
+        try
         {
-            var order = orders[i];
-            string tracking = order.PackageCount > 0
-                ? order.Packages[0].TrackingNumber
-                : "—";
-            string weight = order.PackageCount > 0
-                ? $"{order.Packages[0].WeightKg:F2}"
-                : "—";
+            _dgvOrders.Rows.Clear();
+            var (orders, count) = _service.GetAllOrders();
 
-            _dgvOrders.Rows.Add(
-                order.OrderId,
-                order.Customer.FullName,
-                tracking,
-                weight,
-                order.Priority.ToString(),
-                order.Status.ToString(),
-                order.CreatedAt.ToString("dd/MM/yyyy HH:mm")
-            );
+            for (int i = 0; i < count; i++)
+            {
+                var order = orders[i];
+                string tracking = order.PackageCount > 0
+                    ? order.Packages[0].TrackingNumber
+                    : "—";
+                string weight = order.PackageCount > 0
+                    ? $"{order.Packages[0].WeightKg:F2}"
+                    : "—";
+
+                _dgvOrders.Rows.Add(
+                    order.OrderId,
+                    order.Customer.FullName,
+                    tracking,
+                    weight,
+                    order.Priority.ToString(),
+                    order.Status.ToString(),
+                    order.CreatedAt.ToString("dd/MM/yyyy HH:mm")
+                );
+            }
+        }
+        finally
+        {
+            _dgvOrders.ResumeLayout();
         }
     }
 

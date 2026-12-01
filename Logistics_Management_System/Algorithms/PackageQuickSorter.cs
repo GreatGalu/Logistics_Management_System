@@ -29,25 +29,51 @@ public sealed class PackageQuickSorter
     }
 
     /// <summary>
-    /// QuickSort in-place. Estrategia de pivote: mediana de tres (izquierda, centro y derecha).
+    /// QuickSort in-place con partición de 3 vías (Dutch National Flag) y pivote mediana de tres.
+    /// Evita degradación O(n²) ante múltiples elementos duplicados y acota la pila a O(log n).
     /// </summary>
     private void QuickSort(Package[] arr, int low, int high, SortCriteria criteria)
     {
         while (low < high)
         {
             PlaceMedianOfThreePivot(arr, low, high, criteria);
-            int pivotIndex = Partition(arr, low, high, criteria);
+            Package pivot = arr[high];
+
+            // Partición de 3 vías: [low..lt-1] < pivot, [lt..gt] == pivot, [gt+1..high] > pivot
+            int lt = low;
+            int gt = high;
+            int i  = low;
+
+            while (i <= gt)
+            {
+                int cmp = Compare(arr[i], pivot, criteria);
+                if (cmp < 0)
+                {
+                    Swap(arr, lt, i);
+                    lt++;
+                    i++;
+                }
+                else if (cmp > 0)
+                {
+                    Swap(arr, i, gt);
+                    gt--;
+                }
+                else
+                {
+                    i++;
+                }
+            }
 
             // Recursión sobre el subarreglo más pequeño para acotar la pila a O(log n)
-            if (pivotIndex - low < high - pivotIndex)
+            if (lt - low < high - gt)
             {
-                QuickSort(arr, low, pivotIndex - 1, criteria);
-                low = pivotIndex + 1;
+                QuickSort(arr, low, lt - 1, criteria);
+                low = gt + 1;
             }
             else
             {
-                QuickSort(arr, pivotIndex + 1, high, criteria);
-                high = pivotIndex - 1;
+                QuickSort(arr, gt + 1, high, criteria);
+                high = lt - 1;
             }
         }
     }
@@ -70,30 +96,8 @@ public sealed class PackageQuickSorter
             Swap(arr, mid, high);
 
         // En este punto arr[low] <= arr[mid] <= arr[high]; la mediana está en mid.
-        // Se mueve a high para que Partition la utilice como pivote.
+        // Se mueve a high para que la partición la utilice como pivote.
         Swap(arr, mid, high);
-    }
-
-    /// <summary>
-    /// Particiona el subarreglo usando el elemento en <paramref name="high"/> (la mediana) como pivote.
-    /// Devuelve el índice final del pivote.
-    /// </summary>
-    private int Partition(Package[] arr, int low, int high, SortCriteria criteria)
-    {
-        Package pivot = arr[high];
-        int i = low - 1;
-
-        for (int j = low; j < high; j++)
-        {
-            if (Compare(arr[j], pivot, criteria) <= 0)
-            {
-                i++;
-                Swap(arr, i, j);
-            }
-        }
-
-        Swap(arr, i + 1, high);
-        return i + 1;
     }
 
     /// <summary>
