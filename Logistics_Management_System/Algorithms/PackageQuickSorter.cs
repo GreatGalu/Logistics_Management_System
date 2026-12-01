@@ -16,8 +16,6 @@ public sealed class PackageQuickSorter
         PriorityAscending
     }
 
-    // ── Métodos públicos ─────────────────────────────────────────────────────
-
     /// <summary>
     /// Ordena el arreglo <paramref name="packages"/> in-place con QuickSort
     /// usando el criterio indicado.
@@ -29,26 +27,61 @@ public sealed class PackageQuickSorter
         if (packages is null || packages.Length < 2) return;
         QuickSort(packages, 0, packages.Length - 1, criteria);
     }
+
     /// <summary>
-    /// QuickSort recursivo in-place. Estrategia de pivote: último elemento del subarreglo.
+    /// QuickSort in-place. Estrategia de pivote: mediana de tres (izquierda, centro y derecha).
     /// </summary>
     private void QuickSort(Package[] arr, int low, int high, SortCriteria criteria)
     {
-        if (low >= high) return;
+        while (low < high)
+        {
+            PlaceMedianOfThreePivot(arr, low, high, criteria);
+            int pivotIndex = Partition(arr, low, high, criteria);
 
-        int pivotIndex = Partition(arr, low, high, criteria);
-        QuickSort(arr, low,          pivotIndex - 1, criteria);
-        QuickSort(arr, pivotIndex + 1, high,         criteria);
+            // Recursión sobre el subarreglo más pequeño para acotar la pila a O(log n)
+            if (pivotIndex - low < high - pivotIndex)
+            {
+                QuickSort(arr, low, pivotIndex - 1, criteria);
+                low = pivotIndex + 1;
+            }
+            else
+            {
+                QuickSort(arr, pivotIndex + 1, high, criteria);
+                high = pivotIndex - 1;
+            }
+        }
     }
 
     /// <summary>
-    /// Particiona el subarreglo usando el último elemento como pivote.
+    /// Compara los elementos izquierdo (<paramref name="low"/>), central y derecho (<paramref name="high"/>),
+    /// los ordena entre sí y coloca la mediana en <paramref name="high"/> como pivote antes de particionar.
+    /// </summary>
+    private void PlaceMedianOfThreePivot(Package[] arr, int low, int high, SortCriteria criteria)
+    {
+        int mid = low + (high - low) / 2;
+
+        if (Compare(arr[mid], arr[low], criteria) < 0)
+            Swap(arr, low, mid);
+
+        if (Compare(arr[high], arr[low], criteria) < 0)
+            Swap(arr, low, high);
+
+        if (Compare(arr[high], arr[mid], criteria) < 0)
+            Swap(arr, mid, high);
+
+        // En este punto arr[low] <= arr[mid] <= arr[high]; la mediana está en mid.
+        // Se mueve a high para que Partition la utilice como pivote.
+        Swap(arr, mid, high);
+    }
+
+    /// <summary>
+    /// Particiona el subarreglo usando el elemento en <paramref name="high"/> (la mediana) como pivote.
     /// Devuelve el índice final del pivote.
     /// </summary>
     private int Partition(Package[] arr, int low, int high, SortCriteria criteria)
     {
         Package pivot = arr[high];
-        int     i     = low - 1;
+        int i = low - 1;
 
         for (int j = low; j < high; j++)
         {
@@ -91,7 +124,7 @@ public sealed class PackageQuickSorter
     private static void Swap(Package[] arr, int i, int j)
     {
         Package temp = arr[i];
-        arr[i]       = arr[j];
-        arr[j]       = temp;
+        arr[i] = arr[j];
+        arr[j] = temp;
     }
 }
